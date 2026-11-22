@@ -323,142 +323,128 @@ distinctive_features AS (
     GROUP BY community_id
 ),
 
--- 7. Build a granular catalog of important daily-life facilities
-essential_category_catalog AS (
 
-    SELECT DISTINCT
-        minor_category,
-        semantic_group,
-        CASE
-            -- Shopping and medicine
+-- Define essential residential functions rather than individual POI subcategories
+essential_requirements AS (
 
-            WHEN LOWER(minor_category) RLIKE
-                'pharmacy|drugstore|medicine shop'
-                THEN 'No nearby pharmacy was identified within 3 kilometers, which may make it less convenient to purchase medicines and everyday healthcare products.'
+    SELECT
+        'PHARMACY' AS requirement_key,
+        'pharmacy|drugstore|medicine shop' AS category_pattern,
+        CAST(NULL AS STRING) AS exclude_pattern,
+        'No nearby pharmacy was identified within 3 kilometers, which may make it less convenient to purchase medicines and everyday healthcare products.' AS missing_sentence
 
-            WHEN LOWER(minor_category) RLIKE
-                'supermarket'
-                THEN 'No supermarket was identified within 3 kilometers, potentially limiting access to one-stop grocery and household shopping.'
+    UNION ALL
+    SELECT
+        'SUPERMARKET',
+        'supermarket',
+        NULL,
+        'No supermarket was identified within 3 kilometers, potentially limiting access to one-stop grocery and household shopping.'
 
-            WHEN LOWER(minor_category) RLIKE
-                'convenience store'
-                THEN 'No convenience store was identified within 3 kilometers, reducing access to quick purchases of everyday essentials.'
+    UNION ALL
+    SELECT
+        'FOOD_MARKET',
+        'market|produce market',
+        'supermarket',
+        'No local food or produce market was identified within 3 kilometers, potentially making fresh food shopping less convenient.'
 
-            WHEN LOWER(minor_category) RLIKE
-                'vegetable market|farmers market|food market|market'
-                THEN 'No local food or produce market was identified within 3 kilometers, potentially making fresh food shopping less convenient.'
+    UNION ALL
+    SELECT
+        'SHOPPING_MALL',
+        'shopping mall|department store',
+        NULL,
+        'No shopping mall or department store was identified within 3 kilometers, limiting access to larger-scale retail and shopping destinations.'
 
-            WHEN LOWER(minor_category) RLIKE
-                'shopping mall|department store'
-                THEN 'No shopping mall or department store was identified within 3 kilometers, limiting access to larger-scale retail and shopping destinations.'
+    UNION ALL
+    SELECT
+        'KINDERGARTEN',
+        'kindergarten|nursery',
+        NULL,
+        'No kindergarten or nursery was identified within 3 kilometers, which may make early childhood education less convenient for families with young children.'
 
-            -- Education
-            WHEN LOWER(minor_category) RLIKE
-                'kindergarten|nursery'
-                THEN 'No kindergarten or nursery was identified within 3 kilometers, which may make early childhood education less convenient for families with young children.'
+    UNION ALL
+    SELECT
+        'PRIMARY_SCHOOL',
+        'primary school|elementary school',
+        NULL,
+        'No primary or elementary school was identified within 3 kilometers, potentially making daily school access less convenient for families with primary-school children.'
 
-            WHEN LOWER(minor_category) RLIKE
-                'primary school|elementary school'
-                THEN 'No primary or elementary school was identified within 3 kilometers, potentially making daily school access less convenient for families with primary-school children.'
+    UNION ALL
+    SELECT
+        'MIDDLE_SCHOOL',
+        'middle school|secondary school',
+        NULL,
+        'No middle or secondary school was identified within 3 kilometers, potentially increasing the travel distance for families with older school-age children.'
 
-            WHEN LOWER(minor_category) RLIKE
-                'middle school|secondary school'
-                THEN 'No middle or secondary school was identified within 3 kilometers, potentially increasing the travel distance for families with older school-age children.'
+    UNION ALL
+    SELECT
+        'CLASS_III_HOSPITAL',
+        'class iii grade a hospital',
+        NULL,
+        'No Class III Grade A hospital was identified within 3 kilometers, limiting access to this type of large, high-level medical institution.'
 
-            WHEN LOWER(minor_category) = 'school'
-                THEN 'No general school facility was identified within 3 kilometers.'
+    UNION ALL
+    SELECT
+        'GENERAL_HOSPITAL',
+        'general hospital',
+        NULL,
+        'No general hospital was identified within 3 kilometers, potentially making access to comprehensive hospital services less convenient.'
 
-            -- Healthcare
+    UNION ALL
+    SELECT
+        'LOCAL_HEALTHCARE',
+        'clinic|healthcare service venue',
+        NULL,
+        'No clinic or local healthcare service facility was identified within 3 kilometers, potentially reducing access to routine medical consultations.'
 
-            WHEN LOWER(minor_category) RLIKE
-                'class iii grade a hospital'
-                THEN 'No Class III Grade A hospital was identified within 3 kilometers, limiting access to this type of large, high-level medical institution.'
+    UNION ALL
+    SELECT
+        'METRO',
+        'metro|subway',
+        NULL,
+        'No metro or subway station was identified within 3 kilometers, potentially limiting convenient access to rapid urban rail transit.'
 
-            WHEN LOWER(minor_category) RLIKE
-                'general hospital'
-                THEN 'No general hospital was identified within 3 kilometers, potentially making access to comprehensive hospital services less convenient.'
-
-            WHEN LOWER(minor_category) RLIKE
-                'specialized hospital|specialist hospital|cancer hospital|dental hospital|gynecology hospital|eye hospital|orthopedic hospital|neurological hospital|chest hospital|infectious disease hospital|psychiatric hospital|ent hospital'
-                THEN CONCAT(
-                    'No ',
-                    LOWER(minor_category),
-                    ' was identified within 3 kilometers, potentially limiting convenient access to this specialized medical service.'
-                )
-
-            WHEN LOWER(minor_category) RLIKE
-                'emergency center|emergency department'
-                THEN 'No emergency medical center was identified within 3 kilometers, which may limit convenient access to nearby emergency medical services.'
-
-            WHEN LOWER(minor_category) RLIKE
-                'clinic|healthcare service venue'
-                THEN 'No clinic or local healthcare service facility was identified within 3 kilometers, potentially reducing access to routine medical consultations.'
-
-            -- Public transportation
-
-            WHEN LOWER(minor_category) RLIKE
-                'metro|subway'
-                THEN 'No metro or subway station was identified within 3 kilometers, potentially limiting convenient access to rapid urban rail transit.'
-
-            WHEN LOWER(minor_category) RLIKE
-                'bus stop'
-                THEN 'No bus stop was identified within 3 kilometers, potentially limiting access to local bus services.'
-
-            WHEN LOWER(minor_category) RLIKE
-                'railway station|train station'
-                THEN 'No railway station was identified within 3 kilometers, potentially making regional and intercity rail travel less convenient.'
-
-        END AS missing_sentence
-
-    FROM category_base
-
-    WHERE
-
-        -- Shopping and medicine
-        LOWER(minor_category) RLIKE
-            'pharmacy|drugstore|medicine shop|supermarket|convenience store|vegetable market|farmers market|food market|market|shopping mall|department store'
-
-        -- Education
-        OR LOWER(minor_category) RLIKE
-            'kindergarten|nursery|primary school|elementary school|middle school|secondary school'
-
-        OR LOWER(minor_category) = 'school'
-        -- Healthcare
-
-        OR LOWER(minor_category) RLIKE
-            'class iii grade a hospital|general hospital|specialized hospital|specialist hospital|cancer hospital|dental hospital|gynecology hospital|eye hospital|orthopedic hospital|neurological hospital|chest hospital|infectious disease hospital|psychiatric hospital|ent hospital|emergency center|emergency department|clinic|healthcare service venue'
-        -- Public transportation
-
-        OR LOWER(minor_category) RLIKE
-            'metro|subway|bus stop|railway station|train station'
-
+    UNION ALL
+    SELECT
+        'BUS_STOP',
+        'bus stop',
+        NULL,
+        'No bus stop was identified within 3 kilometers, potentially limiting access to local bus services.'
 ),
 
--- Find each essential facility category missing within 3km
+-- Check whether each residential function exists within 3km
 essential_gaps AS (
 
     SELECT
         c.community_id,
-        cat.minor_category,
-        cat.semantic_group,
-        cat.missing_sentence
+        r.requirement_key,
+        r.missing_sentence
+
     FROM community_base c
 
-    CROSS JOIN essential_category_catalog cat
+    CROSS JOIN essential_requirements r
+
     LEFT JOIN category_base b
         ON c.community_id = b.community_id
-       AND cat.minor_category = b.minor_category
-       AND COALESCE(cat.semantic_group, '') =
-           COALESCE(b.semantic_group, '')
+       AND b.count_3km > 0
+       AND LOWER(TRIM(b.minor_category)) RLIKE r.category_pattern
+       AND (
+            r.exclude_pattern IS NULL
+            OR NOT (
+                LOWER(TRIM(b.minor_category)) RLIKE r.exclude_pattern
+            )
+       )
 
-    WHERE COALESCE(b.count_3km, 0) = 0
-      AND cat.missing_sentence IS NOT NULL
+    GROUP BY
+        c.community_id,
+        r.requirement_key,
+        r.missing_sentence
 
+    HAVING COUNT(b.minor_category) = 0
 ),
+
 
 -- Generate detailed missing-facility descriptions
 gap_narrative AS (
-
     SELECT
         c.community_id,
         CONCAT_WS(
