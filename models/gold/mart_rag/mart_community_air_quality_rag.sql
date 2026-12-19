@@ -338,23 +338,13 @@ trend_semantic AS (
 
 )
 
--- ============================================================
--- 4. Final Community Air Quality Semantic Table
--- ============================================================
-
+-- Final Community Air Quality Semantic Table
 SELECT
     community_id,
     community_name,
     selected_data_method,
 
-    overall_air_quality_summary,
-    pollutant_summary,
-    air_quality_trend_summary,
-
     CONCAT(
-        'Community: ',
-        COALESCE(community_name, 'Unknown'),
-        '. ',
         overall_air_quality_summary,
         ' ',
         pollutant_summary,
@@ -362,8 +352,6 @@ SELECT
         air_quality_trend_summary
     ) AS air_quality_rag_text,
 
-    latest_measurement_time,
-    calculated_at AS source_calculated_at,
     CURRENT_TIMESTAMP() AS generated_at
 
 FROM trend_semantic
