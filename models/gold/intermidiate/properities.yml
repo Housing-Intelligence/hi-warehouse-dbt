@@ -1,0 +1,391 @@
+version: 2
+
+models:
+
+  # ============================================================
+  # 1. Community POI Spatial Mapping
+  # ============================================================
+
+  - name: int_community_poi
+    description: >
+      Intermediate spatial association model linking residential communities
+      to nearby POIs within a 3 km radius. Includes POI category hierarchy,
+      semantic classification, geographic distance and distance bands.
+      Each row represents one community-POI relationship.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - community_id
+              - source_poi_id
+
+    columns:
+      - name: community_id
+        description: Unique identifier of the residential community.
+        data_tests:
+          - not_null
+
+      - name: community_name
+        description: Name of the residential community.
+
+      - name: community_longitude
+        description: Longitude of the residential community.
+
+      - name: community_latitude
+        description: Latitude of the residential community.
+
+      - name: source_poi_id
+        description: Unique identifier of the POI from the original data source.
+        data_tests:
+          - not_null
+
+      - name: poi_name
+        description: Name of the point of interest.
+
+      - name: major_category
+        description: First-level POI category.
+
+      - name: middle_category
+        description: Second-level POI category.
+
+      - name: minor_category
+        description: English third-level POI category.
+
+      - name: poi_longitude
+        description: Longitude of the POI.
+
+      - name: poi_latitude
+        description: Latitude of the POI.
+
+      - name: semantic_group
+        description: >
+          Semantic category assigned to the POI using the category mapping seed.
+          Examples include EDUCATION, HEALTHCARE and TRANSPORTATION.
+        data_tests:
+          - not_null
+
+      - name: relevance_weight
+        description: Business-defined relevance weight assigned to the POI category.
+
+      - name: impact_type
+        description: Classification of the POI impact, such as positive, negative or neutral.
+
+      - name: poi_semantic_description
+        description: Natural language description of the POI category for semantic search and RAG retrieval.
+
+      - name: distance_m
+        description: >
+          Haversine distance between the community and POI in meters.
+        data_tests:
+          - not_null
+
+      - name: distance_band
+        description: Distance band of the POI relative to the community.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - '0_500M'
+                  - '500M_1KM'
+                  - '1KM_3KM'
+
+      - name: within_500m
+        description: Indicates whether the POI is within 500 meters.
+
+      - name: within_1km
+        description: Indicates whether the POI is within 1 kilometer.
+
+      - name: within_3km
+        description: Indicates whether the POI is within 3 kilometers.
+
+
+  # ============================================================
+  # 2. Community POI Aggregation
+  # ============================================================
+
+  - name: int_community_poi_category
+    description: >
+      Community-level POI aggregation model summarizing the number,
+      distribution and proximity of different POI categories around
+      each residential community. Includes POI counts within 500 meters,
+      1 kilometer and 3 kilometers, distance statistics and representative
+      POI names. Each row represents a community and a POI category combination.
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - community_id
+              - major_category
+              - middle_category
+              - minor_category
+              - semantic_group
+              - impact_type
+              - poi_semantic_description
+
+    columns:
+      - name: community_id
+        description: Unique identifier of the residential community.
+        data_tests:
+          - not_null
+
+      - name: community_name
+        description: Name of the residential community.
+
+      - name: major_category
+        description: First-level POI category.
+
+      - name: middle_category
+        description: Second-level POI category.
+
+      - name: minor_category
+        description: English third-level POI category.
+
+      - name: semantic_group
+        description: Semantic grouping used for POI search and community analysis.
+
+      - name: impact_type
+        description: Type of impact associated with the POI category.
+
+      - name: poi_semantic_description
+        description: Natural language description of the POI category for semantic retrieval.
+
+      - name: poi_count
+        description: Number of unique POIs in this category within 3 kilometers.
+        data_tests:
+          - not_null
+
+      - name: poi_count_500m
+        description: Number of unique POIs within 500 meters.
+        data_tests:
+          - not_null
+
+      - name: poi_count_1km
+        description: Number of unique POIs within 1 kilometer.
+        data_tests:
+          - not_null
+
+      - name: poi_count_3km
+        description: Number of unique POIs within 3 kilometers.
+        data_tests:
+          - not_null
+
+      - name: nearest_distance_m
+        description: Distance in meters to the nearest POI in this category.
+        data_tests:
+          - not_null
+
+      - name: avg_distance_m
+        description: Average distance in meters from the community to POIs in this category.
+        data_tests:
+          - not_null
+
+      - name: poi_names
+        description: Array containing up to five representative POI names in this category.
+
+      - name: count_0_500m
+        description: Number of unique POIs in the 0 to 500 meter distance band.
+        data_tests:
+          - not_null
+
+      - name: count_500m_1km
+        description: Number of unique POIs in the 500 meter to 1 kilometer distance band.
+        data_tests:
+          - not_null
+
+      - name: count_1km_3km
+        description: Number of unique POIs in the 1 to 3 kilometer distance band.
+        data_tests:
+          - not_null
+
+
+  # ============================================================
+  # 3. Community Air Quality Trend
+  # ============================================================
+
+  - name: int_community_air_quality_trends
+    description: >
+      Community-level air quality and pollutant trend model.
+      Combines AQICN station observations and Open-Meteo spatially
+      interpolated pollutant measurements. Contains the latest available
+      observations, 7-day, 30-day and 90-day statistical summaries,
+      AQI observation coverage and data freshness.
+      Each row represents one residential community.
+      AQI metrics are only available for AQICN communities.
+
+    columns:
+      - name: community_id
+        description: Unique identifier of the residential community.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: community_name
+        description: Name of the residential community.
+
+      - name: selected_data_method
+        description: Selected air quality data source method, either AQICN or OPEN_METEO.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - AQICN
+                  - OPEN_METEO
+
+      - name: latest_measurement_time
+        description: Timestamp of the latest available hourly air quality observation.
+        data_tests:
+          - not_null
+
+      - name: latest_aqi
+        description: Latest available Air Quality Index value. AQICN only.
+
+      - name: latest_dominant_pollutant
+        description: Dominant pollutant from the latest AQICN observation.
+
+      - name: latest_pm25
+        description: Latest PM2.5 concentration.
+
+      - name: latest_pm10
+        description: Latest PM10 concentration.
+
+      - name: latest_no2
+        description: Latest nitrogen dioxide concentration.
+
+      - name: latest_o3
+        description: Latest ozone concentration.
+
+      - name: latest_so2
+        description: Latest sulfur dioxide concentration.
+
+      - name: latest_co
+        description: Latest carbon monoxide concentration.
+
+      # AQI statistics: 7 days
+      - name: avg_aqi_7d
+        description: Average AQI over the latest 7 days. AQICN only.
+
+      - name: max_aqi_7d
+        description: Maximum AQI over the latest 7 days. AQICN only.
+
+      - name: min_aqi_7d
+        description: Minimum AQI over the latest 7 days. AQICN only.
+
+      - name: p95_aqi_7d
+        description: 95th percentile of AQI over the latest 7 days. AQICN only.
+
+      # AQI statistics: 30 days
+      - name: avg_aqi_30d
+        description: Average AQI over the latest 30 days. AQICN only.
+
+      - name: max_aqi_30d
+        description: Maximum AQI over the latest 30 days. AQICN only.
+
+      - name: min_aqi_30d
+        description: Minimum AQI over the latest 30 days. AQICN only.
+
+      - name: p95_aqi_30d
+        description: 95th percentile of AQI over the latest 30 days. AQICN only.
+
+      # AQI statistics: 90 days
+      - name: avg_aqi_90d
+        description: Average AQI over the latest 90 days. AQICN only.
+
+      - name: max_aqi_90d
+        description: Maximum AQI over the latest 90 days. AQICN only.
+
+      - name: min_aqi_90d
+        description: Minimum AQI over the latest 90 days. AQICN only.
+
+      - name: p95_aqi_90d
+        description: 95th percentile of AQI over the latest 90 days. AQICN only.
+
+      # Pollutant averages: 7 days
+      - name: avg_pm25_7d
+        description: Average PM2.5 concentration over the latest 7 days.
+
+      - name: avg_pm10_7d
+        description: Average PM10 concentration over the latest 7 days.
+
+      - name: avg_no2_7d
+        description: Average NO2 concentration over the latest 7 days.
+
+      - name: avg_o3_7d
+        description: Average O3 concentration over the latest 7 days.
+
+      - name: avg_so2_7d
+        description: Average SO2 concentration over the latest 7 days.
+
+      - name: avg_co_7d
+        description: Average CO concentration over the latest 7 days.
+
+      # Pollutant averages: 30 days
+      - name: avg_pm25_30d
+        description: Average PM2.5 concentration over the latest 30 days.
+
+      - name: avg_pm10_30d
+        description: Average PM10 concentration over the latest 30 days.
+
+      - name: avg_no2_30d
+        description: Average NO2 concentration over the latest 30 days.
+
+      - name: avg_o3_30d
+        description: Average O3 concentration over the latest 30 days.
+
+      - name: avg_so2_30d
+        description: Average SO2 concentration over the latest 30 days.
+
+      - name: avg_co_30d
+        description: Average CO concentration over the latest 30 days.
+
+      # Pollutant averages: 90 days
+      - name: avg_pm25_90d
+        description: Average PM2.5 concentration over the latest 90 days.
+
+      - name: avg_pm10_90d
+        description: Average PM10 concentration over the latest 90 days.
+
+      - name: avg_no2_90d
+        description: Average NO2 concentration over the latest 90 days.
+
+      - name: avg_o3_90d
+        description: Average O3 concentration over the latest 90 days.
+
+      - name: avg_so2_90d
+        description: Average SO2 concentration over the latest 90 days.
+
+      - name: avg_co_90d
+        description: Average CO concentration over the latest 90 days.
+
+      # AQI observation coverage
+      - name: observed_hours_7d
+        description: Number of hourly AQI observations available during the latest 7 days. AQICN only.
+
+      - name: observed_hours_30d
+        description: Number of hourly AQI observations available during the latest 30 days. AQICN only.
+
+      - name: observed_hours_90d
+        description: Number of hourly AQI observations available during the latest 90 days. AQICN only.
+
+      - name: aqi_coverage_pct_7d
+        description: Percentage of expected hourly AQI observations available during the latest 7 days. AQICN only.
+
+      - name: aqi_coverage_pct_30d
+        description: Percentage of expected hourly AQI observations available during the latest 30 days. AQICN only.
+
+      - name: aqi_coverage_pct_90d
+        description: Percentage of expected hourly AQI observations available during the latest 90 days. AQICN only.
+
+      # Data freshness
+      - name: freshness_hours
+        description: Hours elapsed between the latest measurement timestamp and the current calculation time.
+        data_tests:
+          - not_null
+
+      - name: calculated_at
+        description: Timestamp when the community air quality trend statistics were calculated.
+        data_tests:
+          - not_null

@@ -40,9 +40,14 @@ seeds:
     +quote_columns: false
 
     aqicn_station_locations:
-      +schema: seeds
       +column_types:
         location_id: STRING
         station_name: STRING
         latitude: DOUBLE
         longitude: DOUBLE
+
+models:
+  dbt_databricks_hi:
+    +persist_docs:
+      relation: true
+      columns: true
