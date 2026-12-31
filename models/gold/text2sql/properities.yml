@@ -421,7 +421,7 @@ models:
 # community_poi_summary View
 # ---------------------------------------------------------------------------------
 
- - name: sales_transaction
+  - name: sales_transaction
     description: >
       Beijing residential property transaction records.
       Each row represents a property transaction.
