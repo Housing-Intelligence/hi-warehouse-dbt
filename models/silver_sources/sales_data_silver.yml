@@ -1,0 +1,85 @@
+
+version: 2
+
+sources:
+  - name: sales_data
+    database: housing_intelligence
+    schema: processed
+
+    tables:
+      - name: sales_data_silver
+        description: "Beijing residential property transaction records"
+
+        columns:
+          - name: city
+            description: "City of the property"
+            data_tests:
+              - not_null
+
+          - name: district
+            description: "Administrative district"
+            data_tests:
+              - not_null
+
+          - name: business_district
+            description: "Business district or neighborhood"
+            data_tests:
+              - not_null
+
+          - name: community
+            description: "Residential community name"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: error
+                    error_if: "> 5"
+                    warn_if: "> 0"
+
+          - name: orientation
+            description: "Property orientation, potentially containing multiple directions"
+
+          - name: area_sqm
+            description: "Property area in square meters"
+            data_tests:
+              - not_null
+
+          - name: listing_price_wan
+            description: "Listing price in units of 10,000 CNY"
+
+          - name: deal_price_wan
+            description: "Transaction price in units of 10,000 CNY"
+            data_tests:
+              - not_null
+
+          - name: deal_cycle
+            description: "Number of days between listing and transaction"
+
+          - name: transaction_year
+            description: "Year of transaction"
+
+          - name: _source_file
+            description: "Original source file path"
+
+          - name: _ingested_at
+            description: "Timestamp when the record was ingested"
+
+          - name: transaction_date
+            description: "Date of property transaction"
+
+          - name: price_per_sqm_yuan
+            description: "Transaction price per square meter in CNY"
+            data_tests:
+              - not_null
+
+          - name: floor_position
+            description: "Relative floor position: low, middle, or top"
+
+          - name: floor_number
+            description: "Actual floor number"
+
+          - name: room_num
+            description: "Number of bedrooms"
+
+          - name: hall_num
+            description: "Number of living rooms"
+
